@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Rick & Morty — Interdimensional Database</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --lime:#97ce4c;--green:#00b5cc;--yellow:#f0e14a;--portal:#39ff14;
+  --bg:#03050a;--bg2:#070d12;--bg3:#0d1420;--card:#0a1018;
+  --border:rgba(151,206,76,0.18);--border2:rgba(0,181,204,0.25);
+  --text:#e8f5e9;--muted:#4a7c59;--accent:#ff6b35;
+  --glow-lime:0 0 20px rgba(151,206,76,0.5),0 0 60px rgba(151,206,76,0.2);
+  --glow-green:0 0 20px rgba(0,181,204,0.5),0 0 60px rgba(0,181,204,0.2);
+}
+*{cursor:none!important}
+#cursor{position:fixed;z-index:99999;pointer-events:none;top:0;left:0}
+.cur-outer{width:32px;height:32px;border:2px solid var(--lime);border-radius:50%;position:absolute;transform:translate(-50%,-50%);transition:width .2s,height .2s,border-color .2s;box-shadow:var(--glow-lime)}
+.cur-inner{width:6px;height:6px;background:var(--lime);border-radius:50%;position:absolute;transform:translate(-50%,-50%);box-shadow:var(--glow-lime)}
+.cur-outer.clicking{width:20px;height:20px;border-color:var(--green)}
+#stars-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+.portal-bg{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:700px;height:700px;border-radius:50%;background:radial-gradient(circle,rgba(151,206,76,0.03) 0%,transparent 70%);pointer-events:none;z-index:0;animation:portalPulse 6s ease-in-out infinite}
+@keyframes portalPulse{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.5}50%{transform:translate(-50%,-50%) scale(1.2);opacity:1}}
+body{background:var(--bg);font-family:'Rajdhani',sans-serif;color:var(--text);min-height:100vh;overflow-x:hidden;position:relative}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--lime);border-radius:2px}
+body::before{content:'';position:fixed;inset:0;z-index:1;opacity:.025;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.scanline{position:fixed;inset:0;z-index:3;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.025) 2px,rgba(0,0,0,.025) 4px)}
+.hud-corner{position:fixed;width:60px;height:60px;pointer-events:none;z-index:10;opacity:.4}
+.hud-corner.tl{top:10px;left:10px;border-top:2px solid var(--lime);border-left:2px solid var(--lime);border-radius:4px 0 0 0}
+.hud-corner.tr{top:10px;right:10px;border-top:2px solid var(--lime);border-right:2px solid var(--lime);border-radius:0 4px 0 0}
+.hud-corner.bl{bottom:10px;left:10px;border-bottom:2px solid var(--lime);border-left:2px solid var(--lime);border-radius:0 0 0 4px}
+.hud-corner.br{bottom:10px;right:10px;border-bottom:2px solid var(--lime);border-right:2px solid var(--lime);border-radius:0 0 4px 0}
+.app{position:relative;z-index:2;max-width:1400px;margin:0 auto;padding:0 1.5rem 5rem}
+
+/* NAV */
+.nav{display:flex;align-items:center;justify-content:space-between;padding:1.2rem 0;border-bottom:1px solid var(--border);margin-bottom:2rem;position:sticky;top:0;z-index:50;background:rgba(3,5,10,.95);backdrop-filter:blur(20px)}
+.nav-logo{font-family:'Orbitron',monospace;font-weight:900;font-size:1.4rem;letter-spacing:2px;background:linear-gradient(135deg,var(--lime),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;flex-shrink:0}
+.nav-logo span{color:var(--yellow);-webkit-text-fill-color:var(--yellow)}
+.nav-tabs{display:flex;gap:3px;flex-wrap:wrap}
+.nav-tab{background:none;border:1px solid transparent;padding:7px 14px;font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);border-radius:4px;transition:all .2s}
+.nav-tab:hover{color:var(--lime);border-color:var(--border)}
+.nav-tab.active{color:var(--lime);border-color:var(--lime);background:rgba(151,206,76,.08);box-shadow:var(--glow-lime)}
+.nav-signal{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted);font-family:'Share Tech Mono',monospace;flex-shrink:0}
+.signal-dot{width:8px;height:8px;border-radius:50%;background:var(--portal);box-shadow:0 0 8px var(--portal);animation:blink 1.5s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* HERO */
+.hero{text-align:center;padding:2.5rem 0 2rem;position:relative}
+.hero-eyebrow{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:4px;color:var(--green);text-transform:uppercase;margin-bottom:.8rem;animation:fadeSlideDown .6s ease both}
+.hero-title{font-family:'Orbitron',monospace;font-size:clamp(2.2rem,7vw,4.5rem);font-weight:900;line-height:1;margin-bottom:.8rem;animation:fadeSlideDown .7s ease both .1s}
+.hero-title .r{background:linear-gradient(135deg,var(--lime) 0%,#5dde37 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero-title .m{background:linear-gradient(135deg,var(--green) 0%,#00e5ff 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero-title .amp{color:var(--yellow);-webkit-text-fill-color:var(--yellow)}
+.hero-sub{font-size:.95rem;color:var(--muted);letter-spacing:3px;text-transform:uppercase;animation:fadeSlideDown .8s ease both .2s}
+.hero-stats{display:flex;justify-content:center;gap:30px;margin-top:1.5rem;flex-wrap:wrap;animation:fadeSlideDown .9s ease both .3s}
+.hstat{text-align:center}
+.hstat-n{font-family:'Orbitron',monospace;font-size:1.8rem;font-weight:900;color:var(--lime);display:block;line-height:1}
+.hstat-l{font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-top:2px}
+.hero-portal{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:260px;height:260px;border-radius:50%;border:1px solid rgba(151,206,76,.08);animation:spin 20s linear infinite;pointer-events:none}
+.hero-portal::before{content:'';position:absolute;inset:15px;border-radius:50%;border:1px dashed rgba(0,181,204,.1);animation:spin 8s linear infinite reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeSlideDown{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeSlideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* SECTION */
+.section-header{display:flex;align-items:center;gap:14px;margin-bottom:1.5rem;padding-bottom:.75rem;border-bottom:1px solid var(--border)}
+.section-icon{width:34px;height:34px;border-radius:8px;background:rgba(151,206,76,.1);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0}
+.section-title{font-family:'Orbitron',monospace;font-size:.8rem;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--lime)}
+.section-count{margin-left:auto;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);background:rgba(151,206,76,.06);border:1px solid var(--border);padding:4px 12px;border-radius:20px;flex-shrink:0}
+
+/* SEARCH + FILTERS */
+.search-row{display:flex;gap:10px;margin-bottom:1.2rem;flex-wrap:wrap}
+.search-wrap{flex:1;min-width:200px;position:relative}
+.search-wrap::before{content:'⌕';position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:18px;color:var(--muted);pointer-events:none}
+.search-input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 14px 10px 40px;color:var(--text);font-family:'Rajdhani',sans-serif;font-size:14px;letter-spacing:1px;outline:none;transition:border-color .2s,box-shadow .2s}
+.search-input:focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(151,206,76,.1)}
+.search-input::placeholder{color:var(--muted)}
+.filter-select{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-family:'Rajdhani',sans-serif;font-size:13px;letter-spacing:1px;outline:none;transition:border-color .2s}
+.filter-select:focus{border-color:var(--green)}
+.filter-select option{background:#0d1420}
+
+/* STATUS BTNS */
+.status-filters{display:flex;gap:8px;margin-bottom:1.5rem;flex-wrap:wrap}
+.sf-btn{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:6px;border:1px solid var(--border);background:rgba(10,16,24,.8);font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);transition:all .2s}
+.sf-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sf-count{font-family:'Share Tech Mono',monospace;font-size:10px;background:rgba(255,255,255,.07);padding:2px 8px;border-radius:10px}
+.sf-btn.all-btn.active,.sf-btn.all-btn:hover{color:var(--yellow);border-color:var(--yellow);background:rgba(240,225,74,.08);box-shadow:0 0 15px rgba(240,225,74,.15)}
+.sf-btn.alive-btn.active,.sf-btn.alive-btn:hover{color:#97ce4c;border-color:#97ce4c;background:rgba(151,206,76,.1);box-shadow:0 0 15px rgba(151,206,76,.2)}
+.sf-btn.dead-btn.active,.sf-btn.dead-btn:hover{color:#e74c3c;border-color:#e74c3c;background:rgba(231,76,60,.1);box-shadow:0 0 15px rgba(231,76,60,.2)}
+.sf-btn.unknown-btn.active,.sf-btn.unknown-btn:hover{color:#00b5cc;border-color:#00b5cc;background:rgba(0,181,204,.1);box-shadow:0 0 15px rgba(0,181,204,.2)}
+
+/* CHAR GRID */
+.char-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.char-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;transition:all .25s;animation:fadeSlideUp .4s ease both;position:relative}
+.char-card:hover{transform:translateY(-5px) scale(1.02);border-color:var(--lime);box-shadow:0 12px 35px rgba(151,206,76,.18)}
+.char-img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.char-img-wrap{position:relative;overflow:hidden}
+.char-img-wrap::after{content:'';position:absolute;bottom:0;left:0;right:0;height:35%;background:linear-gradient(transparent,var(--card))}
+.char-status-badge{position:absolute;top:7px;right:7px;display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;backdrop-filter:blur(8px)}
+.badge-alive{background:rgba(151,206,76,.2);border:1px solid rgba(151,206,76,.5);color:#97ce4c}
+.badge-dead{background:rgba(231,76,60,.2);border:1px solid rgba(231,76,60,.5);color:#e74c3c}
+.badge-unknown{background:rgba(0,181,204,.2);border:1px solid rgba(0,181,204,.5);color:#00b5cc}
+.badge-dot{width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 5px currentColor}
+.char-body{padding:10px 11px 12px}
+.char-name{font-family:'Orbitron',monospace;font-size:11px;font-weight:700;color:var(--text);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.char-species{font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.char-ep{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--lime);opacity:.7;margin-top:2px}
+
+/* PAGINATION */
+.pagination{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:2rem}
+.pg-btn{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:9px 18px;color:var(--text);font-family:'Orbitron',monospace;font-size:10px;font-weight:700;letter-spacing:2px;transition:all .2s}
+.pg-btn:hover:not(:disabled){border-color:var(--lime);color:var(--lime);box-shadow:var(--glow-lime)}
+.pg-btn:disabled{opacity:.25}
+.pg-info{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);text-align:center;min-width:110px}
+
+/* LOADING / ERROR */
+.loading{text-align:center;padding:4rem 2rem;color:var(--muted)}
+.spinner{width:48px;height:48px;border:2px solid var(--border);border-top-color:var(--lime);border-radius:50%;margin:0 auto 1.5rem;animation:spin .7s linear infinite;box-shadow:var(--glow-lime)}
+.loading-text{font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:2px;animation:blink 1.5s ease infinite}
+.error-msg{text-align:center;padding:3rem;color:#e74c3c;font-family:'Share Tech Mono',monospace;font-size:12px}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.88);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:1rem;animation:fadeIn .2s ease}
+.modal-box{background:#080e17;border:1px solid var(--lime);border-radius:16px;max-width:510px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:var(--glow-lime);animation:popIn .25s ease}
+@keyframes popIn{from{transform:scale(.88) translateY(20px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.modal-img{width:100%;max-height:250px;object-fit:cover;object-position:top;display:block}
+.modal-top{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start}
+.modal-name{font-family:'Orbitron',monospace;font-size:1.3rem;font-weight:900;background:linear-gradient(135deg,var(--lime),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.modal-body{padding:16px 18px}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:1.2rem}
+.info-cell{background:rgba(151,206,76,.04);border:1px solid var(--border);border-radius:8px;padding:9px 12px}
+.info-cell-label{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:3px;font-family:'Share Tech Mono',monospace}
+.info-cell-val{font-size:13px;color:var(--text);font-weight:600}
+.modal-section-title{font-family:'Orbitron',monospace;font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--lime);margin-bottom:8px}
+.ep-chips{display:flex;flex-wrap:wrap;gap:5px}
+.ep-chip{font-family:'Share Tech Mono',monospace;font-size:9px;background:rgba(151,206,76,.07);border:1px solid rgba(151,206,76,.2);color:var(--lime);padding:2px 8px;border-radius:4px}
+.close-btn{background:none;border:1px solid var(--border);color:var(--muted);width:30px;height:30px;border-radius:6px;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.close-btn:hover{border-color:#e74c3c;color:#e74c3c}
+
+/* LOCATIONS */
+.locations-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.loc-card{background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:15px 17px;transition:all .25s;animation:fadeSlideUp .4s ease both;position:relative;overflow:hidden}
+.loc-card::before{content:'';position:absolute;top:-40px;right:-40px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,rgba(0,181,204,.07),transparent);pointer-events:none}
+.loc-card:hover{border-color:var(--green);box-shadow:0 8px 28px rgba(0,181,204,.14);transform:translateY(-4px)}
+.loc-name{font-family:'Orbitron',monospace;font-size:12px;font-weight:700;color:var(--text);margin-bottom:7px;line-height:1.3}
+.loc-meta{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.loc-badge{font-size:9px;letter-spacing:1px;padding:2px 9px;border-radius:20px;font-weight:700}
+.loc-type{background:rgba(0,181,204,.1);border:1px solid rgba(0,181,204,.3);color:var(--green)}
+.loc-dim{background:rgba(240,225,74,.07);border:1px solid rgba(240,225,74,.2);color:var(--yellow)}
+.loc-residents{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.loc-residents-dot{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 5px var(--green)}
+
+/* TRANSPORT */
+.transport-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.transport-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;transition:all .25s;position:relative;overflow:hidden;animation:fadeSlideUp .4s ease both}
+.transport-card:hover{transform:translateY(-5px);border-color:var(--accent);box-shadow:0 10px 35px rgba(255,107,53,.15)}
+.transport-card::after{content:'';position:absolute;top:0;right:0;width:80px;height:80px;background:radial-gradient(circle,rgba(255,107,53,.06),transparent);pointer-events:none}
+.transport-icon-wrap{width:50px;height:50px;border-radius:12px;background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.3);display:flex;align-items:center;justify-content:center;font-size:1.6rem;margin-bottom:12px}
+.transport-name{font-family:'Orbitron',monospace;font-size:13px;font-weight:700;color:var(--text);margin-bottom:5px}
+.transport-desc{font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:11px}
+.transport-specs{display:flex;flex-direction:column;gap:4px}
+.transport-spec{display:flex;justify-content:space-between;font-size:11px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.transport-spec:last-child{border-bottom:none}
+.spec-label{color:var(--muted);font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase}
+.spec-val{color:var(--text);font-weight:600;font-size:11px}
+.tech-bar{height:3px;border-radius:2px;background:rgba(255,107,53,.12);margin-top:10px;overflow:hidden}
+.tech-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--yellow));width:0;transition:width 1s ease}
+.tech-label{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--accent);margin-top:4px;opacity:.8}
+
+/* SEASONS */
+.seasons-nav{display:flex;gap:6px;margin-bottom:1.5rem;flex-wrap:wrap}
+.season-btn{padding:7px 14px;border-radius:6px;border:1px solid var(--border);background:var(--card);font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--muted);transition:all .2s;text-transform:uppercase}
+.season-btn:hover{border-color:var(--yellow);color:var(--yellow)}
+.season-btn.active{border-color:var(--yellow);color:var(--yellow);background:rgba(240,225,74,.08);box-shadow:0 0 12px rgba(240,225,74,.15)}
+
+/* SEASON BLOCKS */
+.season-block{margin-bottom:2.5rem;animation:fadeIn .4s ease both}
+.season-header{display:flex;align-items:center;gap:14px;margin-bottom:1.2rem;padding:14px 18px;background:var(--card);border:1px solid var(--border);border-radius:10px;position:relative;overflow:hidden}
+.season-header::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:4px 0 0 4px}
+.s1 .season-header::before{background:var(--lime)}
+.s2 .season-header::before{background:var(--green)}
+.s3 .season-header::before{background:var(--yellow)}
+.s4 .season-header::before{background:var(--accent)}
+.s5 .season-header::before{background:#e74c3c}
+.s6 .season-header::before{background:#9b59b6}
+.s7 .season-header::before{background:#3498db}
+.s8 .season-header::before{background:#e91e63}
+.season-num{font-family:'Orbitron',monospace;font-size:1.6rem;font-weight:900;opacity:.15;position:absolute;right:16px;top:50%;transform:translateY(-50%)}
+.season-title-wrap{}
+.season-label{font-family:'Orbitron',monospace;font-size:.75rem;font-weight:700;letter-spacing:3px;text-transform:uppercase;margin-bottom:3px}
+.s1 .season-label{color:var(--lime)}
+.s2 .season-label{color:var(--green)}
+.s3 .season-label{color:var(--yellow)}
+.s4 .season-label{color:var(--accent)}
+.s5 .season-label{color:#e74c3c}
+.s6 .season-label{color:#9b59b6}
+.s7 .season-label{color:#3498db}
+.s8 .season-label{color:#e91e63}
+.season-meta{font-size:12px;color:var(--muted);font-family:'Share Tech Mono',monospace}
+.season-desc{font-size:12px;color:var(--muted);line-height:1.6;margin-left:auto;max-width:420px;text-align:right}
+
+.episodes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.ep-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:13px 15px;transition:all .2s;animation:fadeSlideUp .3s ease both;position:relative;overflow:hidden}
+.ep-card:hover{border-color:var(--yellow);box-shadow:0 4px 20px rgba(240,225,74,.1);transform:translateX(3px)}
+.ep-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px}
+.s1 .ep-card::before{background:var(--lime)}
+.s2 .ep-card::before{background:var(--green)}
+.s3 .ep-card::before{background:var(--yellow)}
+.s4 .ep-card::before{background:var(--accent)}
+.s5 .ep-card::before{background:#e74c3c}
+.s6 .ep-card::before{background:#9b59b6}
+.s7 .ep-card::before{background:#3498db}
+.s8 .ep-card::before{background:#e91e63}
+.ep-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px}
+.ep-code{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--yellow);letter-spacing:2px}
+.ep-num{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted)}
+.ep-title{font-family:'Orbitron',monospace;font-size:11px;font-weight:700;color:var(--text);margin-bottom:5px;line-height:1.4}
+.ep-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ep-air{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;font-family:'Share Tech Mono',monospace}
+.ep-air-dot{width:4px;height:4px;border-radius:50%;background:var(--yellow)}
+.ep-chars{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--lime);opacity:.75}
+.ep-director{font-size:10px;color:var(--muted);opacity:.7;margin-top:3px;font-style:italic}
+.ep-viewers{font-family:'Share Tech Mono',monospace;font-size:9px;padding:2px 7px;border-radius:4px;background:rgba(151,206,76,.07);color:var(--lime);border:1px solid rgba(151,206,76,.15)}
+
+/* EP SEARCH */
+.ep-search-row{display:flex;gap:10px;margin-bottom:1.2rem}
+
+/* TAB CONTENT */
+.tab-content{display:none;animation:fadeIn .3s ease}
+.tab-content.active{display:block}
+
+@media(max-width:640px){
+  .char-grid{grid-template-columns:repeat(2,1fr);gap:8px}
+  .nav-tabs{gap:2px}
+  .nav-tab{padding:6px 10px;font-size:10px}
+  .hero-title{font-size:2rem}
+  .info-grid{grid-template-columns:1fr}
+  .transport-grid,.episodes-grid,.locations-grid{grid-template-columns:1fr}
+  .season-desc{display:none}
+  .hero-stats{gap:16px}
+  .hstat-n{font-size:1.4rem}
+}
+</style>
+</head>
+<body>
+
+<div id="cursor"><div class="cur-outer" id="curOuter"></div><div class="cur-inner" id="curInner"></div></div>
+<canvas id="stars-canvas"></canvas>
+<div class="portal-bg"></div>
+<div class="scanline"></div>
+<div class="hud-corner tl"></div><div class="hud-corner tr"></div>
+<div class="hud-corner bl"></div><div class="hud-corner br"></div>
+
+<div class="app">
+  <nav class="nav">
+    <div class="nav-logo">R<span>&amp;</span>M <span style="font-size:.55rem;letter-spacing:3px;opacity:.5;vertical-align:middle">IDTE DATABASE</span></div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchTab('characters',this)">Characters</button>
+      <button class="nav-tab" onclick="switchTab('locations',this)">Locations</button>
+      <button class="nav-tab" onclick="switchTab('transport',this)">Transport</button>
+      <button class="nav-tab" onclick="switchTab('episodes',this)">Episodes</button>
+    </div>
+    <div class="nav-signal"><span class="signal-dot"></span><span id="signalText">ONLINE · C-137</span></div>
+  </nav>
+
+  <div class="hero">
+    <div class="hero-portal"></div>
+    <div class="hero-eyebrow">Interdimensional Database — Dimension C-137 &amp; All Parallel Universes</div>
+    <div class="hero-title"><span class="r">RICK</span> <span class="amp">&amp;</span> <span class="m">MORTY</span></div>
+    <div class="hero-sub">8 Seasons · 81 Episodes · ∞ Dimensions</div>
+    <div class="hero-stats">
+      <div class="hstat"><span class="hstat-n" id="hTotalChars">826</span><span class="hstat-l">Characters</span></div>
+      <div class="hstat"><span class="hstat-n" id="hAlive">—</span><span class="hstat-l">Alive</span></div>
+      <div class="hstat"><span class="hstat-n" id="hDead">—</span><span class="hstat-l">Dead</span></div>
+      <div class="hstat"><span class="hstat-n">126</span><span class="hstat-l">Locations</span></div>
+      <div class="hstat"><span class="hstat-n">81</span><span class="hstat-l">Episodes</span></div>
+      <div class="hstat"><span class="hstat-n">8</span><span class="hstat-l">Seasons</span></div>
+    </div>
+  </div>
+
+  <!-- CHARACTERS TAB -->
+  <div id="tab-characters" class="tab-content active">
+    <div class="section-header">
+      <div class="section-icon">👾</div>
+      <div class="section-title">Character Index</div>
+      <div class="section-count" id="charCount">Loading…</div>
+    </div>
+    <div class="search-row">
+      <div class="search-wrap">
+        <input class="search-input" type="text" id="searchInput" placeholder="Search across all dimensions…"/>
+      </div>
+      <select class="filter-select" id="speciesFilter">
+        <option value="">All Species</option>
+        <option value="Human">Human</option><option value="Alien">Alien</option>
+        <option value="Humanoid">Humanoid</option><option value="Robot">Robot</option>
+        <option value="Animal">Animal</option><option value="Mythological Creature">Mythological</option>
+        <option value="Poopybutthole">Poopybutthole</option><option value="Cronenberg">Cronenberg</option>
+      </select>
+      <select class="filter-select" id="genderFilter">
+        <option value="">All Genders</option>
+        <option value="Male">Male</option><option value="Female">Female</option>
+        <option value="Genderless">Genderless</option><option value="unknown">Unknown</option>
+      </select>
+    </div>
+    <div class="status-filters">
+      <button class="sf-btn all-btn active" onclick="setStatus('',this)">
+        <span class="sf-dot" style="background:var(--yellow);box-shadow:0 0 6px var(--yellow)"></span>ALL
+        <span class="sf-count" id="cntAll">—</span>
+      </button>
+      <button class="sf-btn alive-btn" onclick="setStatus('alive',this)">
+        <span class="sf-dot" style="background:#97ce4c;box-shadow:0 0 6px #97ce4c"></span>ALIVE
+        <span class="sf-count" id="cntAlive">—</span>
+      </button>
+      <button class="sf-btn dead-btn" onclick="setStatus('dead',this)">
+        <span class="sf-dot" style="background:#e74c3c;box-shadow:0 0 6px #e74c3c"></span>DEAD
+        <span class="sf-count" id="cntDead">—</span>
+      </button>
+      <button class="sf-btn unknown-btn" onclick="setStatus('unknown',this)">
+        <span class="sf-dot" style="background:#00b5cc;box-shadow:0 0 6px #00b5cc"></span>UNKNOWN
+        <span class="sf-count" id="cntUnknown">—</span>
+      </button>
+    </div>
+    <div id="charGrid" class="char-grid"></div>
+    <div class="pagination" id="charPagination" style="display:none">
+      <button class="pg-btn" id="prevBtn" disabled onclick="changePage(-1)">◀ PREV</button>
+      <div class="pg-info" id="pgInfo"></div>
+      <button class="pg-btn" id="nextBtn" onclick="changePage(1)">NEXT ▶</button>
+    </div>
+  </div>
+
+  <!-- LOCATIONS TAB -->
+  <div id="tab-locations" class="tab-content">
+    <div class="section-header">
+      <div class="section-icon">🌍</div>
+      <div class="section-title">Places &amp; Planets Visited</div>
+      <div class="section-count" id="locCount">Loading…</div>
+    </div>
+    <div class="search-row">
+      <div class="search-wrap">
+        <input class="search-input" type="text" id="locSearch" placeholder="Search locations, dimensions…" oninput="filterLocations()"/>
+      </div>
+      <select class="filter-select" id="locTypeFilter" onchange="filterLocations()">
+        <option value="">All Types</option>
+        <option value="Planet">Planet</option><option value="Space station">Space Station</option>
+        <option value="Microverse">Microverse</option><option value="TV">TV</option>
+        <option value="Resort">Resort</option><option value="Cluster">Cluster</option>
+        <option value="Game">Game</option><option value="Dimension">Dimension</option>
+        <option value="Fantasy town">Fantasy Town</option><option value="Menagerie">Menagerie</option>
+        <option value="Miniverse">Miniverse</option><option value="Teenyverse">Teenyverse</option>
+      </select>
+    </div>
+    <div id="locGrid" class="locations-grid"></div>
+    <div class="pagination" id="locPagination" style="display:none">
+      <button class="pg-btn" id="locPrevBtn" disabled onclick="changeLocPage(-1)">◀ PREV</button>
+      <div class="pg-info" id="locPgInfo"></div>
+      <button class="pg-btn" id="locNextBtn" onclick="changeLocPage(1)">NEXT ▶</button>
+    </div>
+  </div>
+
+  <!-- TRANSPORT TAB -->
+  <div id="tab-transport" class="tab-content">
+    <div class="section-header">
+      <div class="section-icon">🚀</div>
+      <div class="section-title">Modes of Transport</div>
+      <div class="section-count">14 VEHICLES &amp; METHODS</div>
+    </div>
+    <div class="transport-grid" id="transportGrid"></div>
+  </div>
+
+  <!-- EPISODES TAB -->
+  <div id="tab-episodes" class="tab-content">
+    <div class="section-header">
+      <div class="section-icon">📺</div>
+      <div class="section-title">Episode Archive — All 8 Seasons</div>
+      <div class="section-count">81 EPISODES</div>
+    </div>
+    <div class="ep-search-row">
+      <div class="search-wrap">
+        <input class="search-input" type="text" id="epSearch" placeholder="Search episode titles…" oninput="filterEpisodes(this.value)"/>
+      </div>
+    </div>
+    <div class="seasons-nav" id="seasonsNav"></div>
+    <div id="episodesContainer"></div>
+  </div>
+</div>
+
+<div id="modal" style="display:none"></div>
+
+<script>
+// ══ STARS ══
+(function(){
+  const c=document.getElementById('stars-canvas'),ctx=c.getContext('2d');let stars=[];
+  function resize(){c.width=innerWidth;c.height=innerHeight;stars=Array.from({length:220},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.4+.2,a:Math.random(),s:Math.random()*.005+.001,col:Math.random()>.7?'#00b5cc':'#97ce4c'}))}
+  function draw(){ctx.clearRect(0,0,c.width,c.height);stars.forEach(s=>{s.a+=s.s;if(s.a>1||s.a<0)s.s*=-1;ctx.globalAlpha=Math.abs(Math.sin(s.a*.8));ctx.fillStyle=s.col;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()});ctx.globalAlpha=1;requestAnimationFrame(draw)}
+  resize();draw();window.addEventListener('resize',resize);
+})();
+
+// ══ CURSOR ══
+(function(){
+  const outer=document.getElementById('curOuter'),inner=document.getElementById('curInner');
+  let mx=0,my=0,ox=0,oy=0;
+  document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;inner.style.left=mx+'px';inner.style.top=my+'px'});
+  document.addEventListener('mousedown',()=>outer.classList.add('clicking'));
+  document.addEventListener('mouseup',()=>outer.classList.remove('clicking'));
+  (function loop(){ox+=(mx-ox)*.12;oy+=(my-oy)*.12;outer.style.left=ox+'px';outer.style.top=oy+'px';requestAnimationFrame(loop)})();
+})();
+
+// ══ STATE ══
+let charPage=1,charTotal=1,charStatus='',charSearch='',charSpecies='',charGender='';
+let locPage=1,locTotal=1,allLocations=[],filteredLocations=[];
+let allEpisodes=[],filteredEpisodes=[],activeSeasonFilter='all';
+
+// ══ TAB ══
+function switchTab(name,btn){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+  if(name==='locations'&&allLocations.length===0)fetchAllLocations();
+  if(name==='transport')renderTransport();
+  if(name==='episodes'&&allEpisodes.length===0)renderEpisodesStatic();
+}
+
+// ══ CHARACTERS ══
+async function fetchStatusCounts(){
+  try{
+    const [a,d,u,all]=await Promise.all([
+      fetch('https://rickandmortyapi.com/api/character?status=alive').then(r=>r.json()),
+      fetch('https://rickandmortyapi.com/api/character?status=dead').then(r=>r.json()),
+      fetch('https://rickandmortyapi.com/api/character?status=unknown').then(r=>r.json()),
+      fetch('https://rickandmortyapi.com/api/character').then(r=>r.json())
+    ]);
+    document.getElementById('cntAlive').textContent=a.info.count;
+    document.getElementById('cntDead').textContent=d.info.count;
+    document.getElementById('cntUnknown').textContent=u.info.count;
+    document.getElementById('cntAll').textContent=all.info.count;
+    document.getElementById('hAlive').textContent=a.info.count;
+    document.getElementById('hDead').textContent=d.info.count;
+    document.getElementById('hTotalChars').textContent=all.info.count;
+  }catch(e){}
+}
+
+async function fetchCharacters(){
+  const grid=document.getElementById('charGrid');
+  grid.innerHTML=`<div class="loading" style="grid-column:1/-1"><div class="spinner"></div><div class="loading-text">SCANNING DIMENSIONS…</div></div>`;
+  document.getElementById('charPagination').style.display='none';
+  const p=new URLSearchParams({page:charPage});
+  if(charSearch)p.set('name',charSearch);
+  if(charStatus)p.set('status',charStatus);
+  if(charSpecies)p.set('species',charSpecies);
+  if(charGender)p.set('gender',charGender);
+  try{
+    const res=await fetch('https://rickandmortyapi.com/api/character?'+p);
+    if(!res.ok){grid.innerHTML=`<div class="error-msg" style="grid-column:1/-1">⚠ NO SIGNAL — DIMENSION NOT FOUND<br><small style="opacity:.5;margin-top:6px;display:block">Adjust search parameters</small></div>`;return}
+    const data=await res.json();
+    charTotal=data.info.pages;
+    document.getElementById('charCount').textContent=data.info.count+' ENTITIES';
+    grid.innerHTML=data.results.map((c,i)=>`
+      <div class="char-card" style="animation-delay:${i*.035}s" onclick="showCharModal(${c.id})">
+        <div class="char-img-wrap">
+          <img class="char-img" src="${c.image}" alt="${c.name}" loading="lazy"/>
+          <div class="char-status-badge badge-${c.status.toLowerCase()==='alive'?'alive':c.status.toLowerCase()==='dead'?'dead':'unknown'}">
+            <span class="badge-dot"></span>${c.status}
+          </div>
+        </div>
+        <div class="char-body">
+          <div class="char-name">${c.name}</div>
+          <div class="char-species">${c.species}${c.type?' · '+c.type.slice(0,16):''}</div>
+          <div class="char-ep">${c.episode.length} ep${c.episode.length!==1?'s':''} · ${c.gender.toLowerCase()}</div>
+        </div>
+      </div>`).join('');
+    document.getElementById('pgInfo').textContent=`PAGE ${charPage} / ${charTotal}`;
+    document.getElementById('prevBtn').disabled=charPage===1;
+    document.getElementById('nextBtn').disabled=charPage===charTotal;
+    document.getElementById('charPagination').style.display='flex';
+  }catch(e){grid.innerHTML=`<div class="error-msg" style="grid-column:1/-1">⚠ TRANSMISSION FAILED</div>`}
+}
+
+function changePage(d){charPage=Math.max(1,Math.min(charTotal,charPage+d));fetchCharacters();document.getElementById('tab-characters').scrollIntoView({behavior:'smooth',block:'start'})}
+function setStatus(s,btn){charStatus=s;charPage=1;document.querySelectorAll('.sf-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');fetchCharacters()}
+
+let searchTimer;
+document.getElementById('searchInput').addEventListener('input',e=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{charSearch=e.target.value.trim();charPage=1;fetchCharacters()},380)});
+document.getElementById('speciesFilter').addEventListener('change',e=>{charSpecies=e.target.value;charPage=1;fetchCharacters()});
+document.getElementById('genderFilter').addEventListener('change',e=>{charGender=e.target.value;charPage=1;fetchCharacters()});
+
+async function showCharModal(id){
+  const modal=document.getElementById('modal');
+  modal.style.display='flex';
+  modal.innerHTML=`<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal-box"><div class="loading" style="padding:3rem"><div class="spinner"></div></div></div></div>`;
+  try{
+    const c=await fetch('https://rickandmortyapi.com/api/character/'+id).then(r=>r.json());
+    const epNums=c.episode.slice(0,32).map(e=>`<span class="ep-chip">EP${e.split('/').pop()}</span>`).join('');
+    const extra=c.episode.length>32?`<span class="ep-chip">+${c.episode.length-32}</span>`:'';
+    const stCls=c.status.toLowerCase()==='alive'?'alive':c.status.toLowerCase()==='dead'?'dead':'unknown';
+    modal.innerHTML=`<div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal-box">
+        <img class="modal-img" src="${c.image}" alt="${c.name}"/>
+        <div class="modal-top">
+          <div>
+            <div class="modal-name">${c.name}</div>
+            <div style="margin-top:5px"><span class="char-status-badge badge-${stCls}" style="display:inline-flex;position:static;margin:0"><span class="badge-dot"></span>${c.status} · ${c.species}</span></div>
+          </div>
+          <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="info-grid">
+            <div class="info-cell"><div class="info-cell-label">Gender</div><div class="info-cell-val">${c.gender}</div></div>
+            <div class="info-cell"><div class="info-cell-label">Type</div><div class="info-cell-val">${c.type||'N/A'}</div></div>
+            <div class="info-cell"><div class="info-cell-label">Entity ID</div><div class="info-cell-val">#${String(c.id).padStart(4,'0')}</div></div>
+            <div class="info-cell"><div class="info-cell-label">Episodes</div><div class="info-cell-val">${c.episode.length} appearances</div></div>
+            <div class="info-cell" style="grid-column:1/-1"><div class="info-cell-label">Origin Dimension</div><div class="info-cell-val">${c.origin.name}</div></div>
+            <div class="info-cell" style="grid-column:1/-1"><div class="info-cell-label">Current Location</div><div class="info-cell-val">${c.location.name}</div></div>
+          </div>
+          <div class="modal-section-title">Episode Appearances (${c.episode.length} total)</div>
+          <div class="ep-chips">${epNums}${extra}</div>
+        </div>
+      </div></div>`;
+  }catch(e){modal.innerHTML=`<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal-box"><div class="error-msg">FAILED TO RETRIEVE DATA</div></div></div>`}
+}
+function closeModal(){document.getElementById('modal').style.display='none'}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+
+// ══ LOCATIONS ══
+async function fetchAllLocations(){
+  const grid=document.getElementById('locGrid');
+  grid.innerHTML=`<div class="loading" style="grid-column:1/-1"><div class="spinner"></div><div class="loading-text">MAPPING ALL DIMENSIONS…</div></div>`;
+  try{
+    const first=await fetch('https://rickandmortyapi.com/api/location').then(r=>r.json());
+    const total=first.info.pages;
+    const rest=await Promise.all(Array.from({length:total-1},(_,i)=>fetch('https://rickandmortyapi.com/api/location?page='+(i+2)).then(r=>r.json())));
+    allLocations=[...first.results,...rest.flatMap(d=>d.results)];
+    filteredLocations=[...allLocations];
+    document.getElementById('locCount').textContent=allLocations.length+' LOCATIONS';
+    renderLocations();
+    document.getElementById('locPagination').style.display='none';
+  }catch(e){grid.innerHTML=`<div class="error-msg" style="grid-column:1/-1">⚠ LOCATION DATA UNAVAILABLE</div>`}
+}
+
+let locDisplayPage=1,locPerPage=20;
+function renderLocations(){
+  const grid=document.getElementById('locGrid');
+  const total=Math.ceil(filteredLocations.length/locPerPage);
+  const start=(locDisplayPage-1)*locPerPage,end=start+locPerPage;
+  const slice=filteredLocations.slice(start,end);
+  if(slice.length===0){grid.innerHTML=`<div class="error-msg" style="grid-column:1/-1">NO LOCATIONS FOUND</div>`;document.getElementById('locPagination').style.display='none';return}
+  grid.innerHTML=slice.map((l,i)=>`
+    <div class="loc-card" style="animation-delay:${i*.04}s">
+      <div class="loc-name">${l.name}</div>
+      <div class="loc-meta">
+        <span class="loc-badge loc-type">${l.type||'Unknown'}</span>
+        <span class="loc-badge loc-dim">${l.dimension==='unknown'?'∞ Unknown Dim':l.dimension.length>28?l.dimension.slice(0,28)+'…':l.dimension}</span>
+      </div>
+      <div class="loc-residents"><span class="loc-residents-dot"></span>${l.residents.length} known resident${l.residents.length!==1?'s':''}</div>
+    </div>`).join('');
+  document.getElementById('locPgInfo').textContent=`PAGE ${locDisplayPage} / ${total}`;
+  document.getElementById('locPrevBtn').disabled=locDisplayPage===1;
+  document.getElementById('locNextBtn').disabled=locDisplayPage===total;
+  document.getElementById('locPagination').style.display=total>1?'flex':'none';
+}
+
+function filterLocations(){
+  const q=document.getElementById('locSearch').value.toLowerCase();
+  const t=document.getElementById('locTypeFilter').value.toLowerCase();
+  filteredLocations=allLocations.filter(l=>{
+    const mQ=!q||l.name.toLowerCase().includes(q)||l.dimension.toLowerCase().includes(q)||l.type.toLowerCase().includes(q);
+    const mT=!t||l.type.toLowerCase()===t.toLowerCase();
+    return mQ&&mT;
+  });
+  locDisplayPage=1;
+  renderLocations();
+}
+
+function changeLocPage(d){
+  const total=Math.ceil(filteredLocations.length/locPerPage);
+  locDisplayPage=Math.max(1,Math.min(total,locDisplayPage+d));
+  renderLocations();
+  document.getElementById('tab-locations').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ══ TRANSPORT ══
+const TRANSPORTS=[
+  {icon:'🔫',name:'Portal Gun',desc:'Rick\'s greatest invention. Projects green wormhole portals between any dimension, reality or point in the multiverse. Fueled by Mega Seeds or crystallized dark matter. Stolen variants spread across the Citadel.',specs:[['Range','Infinite / All multiverses'],['Fuel','Mega Seeds / Dark Matter'],['Speed','Instantaneous'],['Crew','1–∞'],['Creator','Rick C-137 (primary)']],tech:99},
+  {icon:'🚀',name:'Space Cruiser',desc:'Rick\'s personal spacecraft with a sarcastic AI (briefly voiced by Elon Musk). Fitted with combat systems, cloaking, FTL drive, and a self-destruct. Has saved the family across the galaxy.',specs:[['Range','Galactic / Cross-solar'],['Fuel','Anti-matter dark drive'],['Top Speed','FTL warp-capable'],['Weapons','Plasma cannons + missiles'],['AI','Integrated voice AI']],tech:90},
+  {icon:'🌀',name:'Time Crystal Ship',desc:'Utilized with Death Crystals that show glimpses of the pilot\'s death. Used by Morty to avoid danger — but creates dangerous paradoxes and obsessive behavior.',specs:[['Fuel','Death Crystals'],['Effect','Death-vision navigation'],['Risk','Extremely high'],['Range','Unknown'],['User','Morty Smith']],tech:62},
+  {icon:'🤖',name:'Exo-Suit Armor',desc:'Rick\'s powered exoskeleton used in hostile environments. Provides life support, boosted strength, integrated weapon systems, and 72-hour atmospheric isolation.',specs:[['Mobility','Full biped + limited flight'],['Weapons','Blasters + rockets'],['Life Support','72 hours'],['Atmosphere','Fully adaptable'],['AI','Integrated HUD display']],tech:88},
+  {icon:'✈️',name:'Vindicators Jet',desc:'High-performance aerospace team transport for the Vindicators superhero group. Used on missions across planets and star systems. Rick hacked it and turned it into a death trap.',specs:[['Range','Planetary / solar system'],['Fuel','Hybrid rocket propellant'],['Top Speed','Mach 45'],['Crew','Up to 8'],['Owner','The Vindicators']],tech:76},
+  {icon:'🔬',name:'Micro-Ship',desc:'Miniaturized spacecraft capable of scaling to subatomic size. Used to enter living bodies (Anatomy Park), traverse microverses and explore the inside of Morty\'s broken arm.',specs:[['Scale','1:1,000,000 shrinkage'],['Fuel','Compression crystal'],['Range','Micro to macro'],['Crew','2–4'],['Use','Medical / micro-infiltration']],tech:85},
+  {icon:'🏎️',name:'Post-Apocalypse Buggy',desc:'Custom-built wasteland vehicle from the Cronenberg timeline. Assembled from junkyard scavenging after Rick\'s Love Potion turned humanity into body-horror mutations.',specs:[['Fuel','Gasoline'],['Range','Continental'],['Top Speed','190 km/h'],['Armor','Heavy junk plating'],['World','Cronenberg Universe']],tech:28},
+  {icon:'🛸',name:'Federation Shuttle',desc:'Standard-issue Galactic Federation transport used for prisoner transfer, diplomatic missions, and colonization. Rick spent time aboard one after his arrest.',specs:[['Range','Intergalactic'],['Fuel','Xenon plasma drive'],['Top Speed','Warp 6 equivalent'],['Capacity','100 passengers'],['Authority','Galactic Federation']],tech:70},
+  {icon:'🌐',name:'Interdimensional Cable Box',desc:'Allows broadcast reception from thousands of dimensions simultaneously. In "Rixty Minutes" and sequel episodes, Rick taps cable from alternate dimensions to watch bizarre alien TV.',specs:[['Function','Cross-dimensional broadcast'],['Fuel','Standard electricity'],['Range','All known dimensions'],['Output','TV signal only'],['Creator','Rick Sanchez']],tech:74},
+  {icon:'🧬',name:'Meeseeks Box',desc:'Spawns Mr. Meeseeks — blue beings created for singular tasks who cease to exist upon completion. Jerry used it for golf tips. The box technically transports entities between dimensions.',specs:[['Function','Entity summoning'],['Fuel','None required'],['Range','Single dimension'],['Risk','High if task is hard'],['Creator','Rick Sanchez']],tech:60},
+  {icon:'🛺',name:'Gazorpazorp Hover-Sled',desc:'Native transport of Planet Gazorpazorp. Gravity-assist hover sleds used by the matriarchal ruling class. Rick and Morty traveled to Gazorpazorp when Morty got an alien sex robot.',specs:[['Fuel','Gravity well harvesting'],['Range','Planetary'],['Top Speed','~300 km/h'],['Crew','1–2'],['Planet','Gazorpazorp']],tech:56},
+  {icon:'⚡',name:'Citadel Transit Pod',desc:'Mass transit system inside the Citadel of Ricks. High-speed pneumatic pods that move workers, Rick variants, and Morty variants between zones of the massive space station.',specs:[['Fuel','Pneumatic pressure'],['Range','Citadel interior'],['Top Speed','600 km/h'],['Capacity','20 passengers'],['Network','Citadel of Ricks']],tech:48},
+  {icon:'🧪',name:'Rick\'s Tunnel Drill',desc:'Subterranean vehicle used to tunnel through planets, asteroid cores, and geological structures. Used in several episodes including "The Old Man and the Seat" for covert movement.',specs:[['Fuel','Plasma drill core'],['Terrain','Rock, ice, metal'],['Range','Planetary sub-crust'],['Crew','2'],['Speed','Variable — geological']],tech:72},
+  {icon:'🔮',name:'Evil Morty\'s Trawler',desc:'The flagship ship of Evil Morty\'s fleet. After becoming President of the Citadel, Evil Morty built a massive fleet to escape the Central Finite Curve — all dimensions where Rick is the smartest being.',specs:[['Range','Beyond Central Finite Curve'],['Crew','Unknown / large fleet'],['Purpose','Escaping Rick\'s dominion'],['Class','Capital warship'],['User','Evil Morty / President Morty']],tech:97},
+];
+
+function renderTransport(){
+  document.getElementById('transportGrid').innerHTML=TRANSPORTS.map((t,i)=>`
+    <div class="transport-card" style="animation-delay:${i*.05}s">
+      <div class="transport-icon-wrap">${t.icon}</div>
+      <div class="transport-name">${t.name}</div>
+      <div class="transport-desc">${t.desc}</div>
+      <div class="transport-specs">
+        ${t.specs.map(s=>`<div class="transport-spec"><span class="spec-label">${s[0]}</span><span class="spec-val">${s[1]}</span></div>`).join('')}
+      </div>
+      <div class="tech-bar"><div class="tech-fill" id="tf${i}"></div></div>
+      <div class="tech-label">TECH LEVEL: ${t.tech}/100</div>
+    </div>`).join('');
+  setTimeout(()=>{TRANSPORTS.forEach((t,i)=>{const el=document.getElementById('tf'+i);if(el)el.style.width=t.tech+'%'})},100);
+}
+
+// ══ EPISODES — FULL 8 SEASONS DATA ══
+const SEASONS=[
+  {num:1,year:'2013–2014',eps:11,avg:'1.57M',color:'var(--lime)',cls:'s1',
+   desc:'The series debut. Rick arrives at the Smith household and drags Morty on dangerous interdimensional adventures. Introduces the Citadel, Meeseeks, and the multiverse.',
+   episodes:[
+     {ep:'S01E01',n:1,o:1,title:'Pilot',air:'Dec 2, 2013',chars:4,dir:'Justin Roiland',views:'1.10M',synopsis:'Rick takes Morty on his first adventure to an alien planet to retrieve mega seeds.'},
+     {ep:'S01E02',n:2,o:2,title:'Lawnmower Dog',air:'Dec 9, 2013',chars:8,dir:'John Rice',views:'1.51M',synopsis:'Rick gives the family dog intelligence while Morty and Rick enter a teacher\'s dreams Inception-style.'},
+     {ep:'S01E03',n:3,o:3,title:'Anatomy Park',air:'Dec 16, 2013',chars:6,dir:'John Rice',views:'1.30M',synopsis:'Morty shrinks and enters a theme park built inside a homeless man\'s body.'},
+     {ep:'S01E04',n:4,o:4,title:'M. Night Shaym-Aliens!',air:'Jan 13, 2014',chars:5,dir:'Jeff Myers',views:'1.32M',synopsis:'Rick and Jerry are trapped in a simulation created by the Zigerion scammers.'},
+     {ep:'S01E05',n:5,o:5,title:'Meeseeks and Destroy',air:'Jan 20, 2014',chars:7,dir:'Bryan Newton',views:'1.61M',synopsis:'Jerry uses the Meeseeks Box for golf; Rick and Morty lead their own adventure.'},
+     {ep:'S01E06',n:6,o:6,title:'Rick Potion #9',air:'Jan 27, 2014',chars:5,dir:'Stephen Sandoval',views:'1.75M',synopsis:'Rick\'s love potion mutates humanity into Cronenbergs; they escape to a new dimension.'},
+     {ep:'S01E07',n:7,o:7,title:'Raising Gazorpazorp',air:'Mar 10, 2014',chars:9,dir:'Jeff Myers',views:'1.76M',synopsis:'Morty has a half-alien son; Rick and Summer visit the all-female Planet Gazorpazorp.'},
+     {ep:'S01E08',n:8,o:8,title:'Rixty Minutes',air:'Mar 17, 2014',chars:6,dir:'Bryan Newton',views:'1.48M',synopsis:'Rick hooks up interdimensional cable TV while Beth and Jerry see alternate life paths.'},
+     {ep:'S01E09',n:9,o:9,title:'Something Ricked This Way Comes',air:'Mar 24, 2014',chars:8,dir:'John Rice',views:'1.54M',synopsis:'Summer works at the Devil\'s cursed item shop; Rick builds a de-cursing machine.'},
+     {ep:'S01E10',n:10,o:10,title:'Close Rick-counters of the Rick Kind',air:'Apr 7, 2014',chars:12,dir:'Stephen Sandoval',views:'1.75M',synopsis:'Rick is framed for murder; the Citadel of Ricks and Council of Ricks are introduced.'},
+     {ep:'S01E11',n:11,o:11,title:'Ricksy Business',air:'Apr 14, 2014',chars:10,dir:'Stephen Sandoval',views:'2.13M',synopsis:'Rick throws a huge party while Beth and Jerry go to Titanic experience on a date.'},
+  ]},
+  {num:2,year:'2015',eps:10,avg:'1.97M',color:'var(--green)',cls:'s2',
+   desc:'Rick faces the Galactic Federation and loses a close friend at Birdperson\'s wedding. The most emotionally resonant season, ending in Rick\'s arrest.',
+   episodes:[
+     {ep:'S02E01',n:1,o:12,title:'A Rickle in Time',air:'Jul 26, 2015',chars:5,dir:'Wes Archer',views:'2.12M',synopsis:'After pausing time for 6 months, Rick, Morty, and Summer cause spacetime to fracture into branching realities.'},
+     {ep:'S02E02',n:2,o:13,title:'Mortynight Run',air:'Aug 2, 2015',chars:7,dir:'Dominic Polcino',views:'2.19M',synopsis:'Rick sells a weapon to an assassin; Morty tries to save a gaseous being named Fart.'},
+     {ep:'S02E03',n:3,o:14,title:'Auto Erotic Assimilation',air:'Aug 9, 2015',chars:6,dir:'Bryan Newton',views:'1.94M',synopsis:'Rick reunites with his ex — Unity, a hive-mind alien that assimilates entire planets.'},
+     {ep:'S02E04',n:4,o:15,title:'Total Rickall',air:'Aug 16, 2015',chars:14,dir:'Juan Meza-León',views:'1.96M',synopsis:'Memory-implanting alien parasites infest the house disguised as lovable characters.'},
+     {ep:'S02E05',n:5,o:16,title:'Get Schwifty',air:'Aug 23, 2015',chars:8,dir:'Wes Archer',views:'2.12M',synopsis:'Enormous alien heads demand Earth compete in an intergalactic music contest.'},
+     {ep:'S02E06',n:6,o:17,title:'The Ricks Must Be Crazy',air:'Aug 30, 2015',chars:7,dir:'Dominic Polcino',views:'1.91M',synopsis:'Rick discovers his car battery contains a miniverse; a man inside built a teenyverse.'},
+     {ep:'S02E07',n:7,o:18,title:'Big Trouble in Little Sanchez',air:'Sep 13, 2015',chars:6,dir:'Bryan Newton',views:'1.97M',synopsis:'Rick transfers his consciousness into a teen clone — Tiny Rick — and gets trapped.'},
+     {ep:'S02E08',n:8,o:19,title:'Interdimensional Cable 2: Tempting Fate',air:'Sep 20, 2015',chars:8,dir:'Juan Meza-León',views:'1.79M',synopsis:'Jerry donates his penis to save an alien leader while Rick watches bizarre dimension cable TV.'},
+     {ep:'S02E09',n:9,o:20,title:'Look Who\'s Purging Now',air:'Sep 27, 2015',chars:6,dir:'Dominic Polcino',views:'1.89M',synopsis:'Rick and Morty visit a purge planet based on an ancient harvest festival tradition.'},
+     {ep:'S02E10',n:10,o:21,title:'The Wedding Squanchers',air:'Oct 4, 2015',chars:10,dir:'Wes Archer',views:'1.84M',synopsis:'Birdperson\'s wedding is a Galactic Federation sting. Rick turns himself in to save the family.'},
+  ]},
+  {num:3,year:'2017',eps:10,avg:'2.33M',color:'var(--yellow)',cls:'s3',
+   desc:'Rick\'s greatest season. Pickle Rick, the Vindicators, and the Ricklantis Mixup (widely considered the best episode). Highest-rated season overall.',
+   episodes:[
+     {ep:'S03E01',n:1,o:22,title:'The Rickshank Rickdemption',air:'Apr 1, 2017',chars:9,dir:'Juan Meza-León',views:'0.68M',synopsis:'Rick escapes from Federation prison by body-hopping and destroys the Galactic Federation.'},
+     {ep:'S03E02',n:2,o:23,title:'Rickmancing the Stone',air:'Jul 30, 2017',chars:8,dir:'Dominic Polcino',views:'2.86M',synopsis:'After Beth and Jerry divorce, Rick takes the kids to a Mad Max-style post-apoc world.'},
+     {ep:'S03E03',n:3,o:24,title:'Pickle Rick',air:'Aug 6, 2017',chars:7,dir:'Anthony Chun',views:'2.31M',synopsis:'Rick turns himself into a pickle to avoid family therapy; becomes an action-hero rodent.'},
+     {ep:'S03E04',n:4,o:25,title:'Vindicators 3: The Return of Worldender',air:'Aug 13, 2017',chars:11,dir:'Bryan Newton',views:'2.66M',synopsis:'Rick drunkenly builds a Saw-style death trap for the Vindicators superhero team.'},
+     {ep:'S03E05',n:5,o:26,title:'The Whirly Dirly Conspiracy',air:'Aug 20, 2017',chars:6,dir:'Juan Meza-León',views:'2.29M',synopsis:'Rick takes Jerry on an adventure under a mortality field where death is impossible.'},
+     {ep:'S03E06',n:6,o:27,title:'Rest and Ricklaxation',air:'Aug 27, 2017',chars:5,dir:'Anthony Chun',views:'2.47M',synopsis:'Rick and Morty detox their toxic traits — which become their own independent beings.'},
+     {ep:'S03E07',n:7,o:28,title:'The Ricklantis Mixup',air:'Sep 10, 2017',chars:15,dir:'Dominic Polcino',views:'2.38M',synopsis:'Four stories inside the Citadel of Ricks. Evil Morty rises to power as President. Masterpiece episode.'},
+     {ep:'S03E08',n:8,o:29,title:'Morty\'s Mind Blowers',air:'Sep 17, 2017',chars:8,dir:'Bryan Newton',views:'2.51M',synopsis:'Rick shows Morty the memories he\'s had selectively erased — a Clip Show of horrors.'},
+     {ep:'S03E09',n:9,o:30,title:'The ABC\'s of Beth',air:'Sep 24, 2017',chars:6,dir:'Juan Meza-León',views:'2.49M',synopsis:'Rick reveals he built Beth a fantasy world Froopyland as a child; Space Beth is introduced.'},
+     {ep:'S03E10',n:10,o:31,title:'The Rickchurian Mortydate',air:'Oct 1, 2017',chars:7,dir:'Anthony Chun',views:'2.60M',synopsis:'Rick and the President of the United States have an escalating power struggle.'},
+  ]},
+  {num:4,year:'2019–2020',eps:10,avg:'1.52M',color:'var(--accent)',cls:'s4',
+   desc:'Split into two halves (2019 and 2020 due to COVID). Introduces the Death Crystal arc and features one of the cleverest episodes — Never Ricking Morty (a story-within-a-story-train).',
+   episodes:[
+     {ep:'S04E01',n:1,o:32,title:'Edge of Tomorty: Rick Die Rickpeat',air:'Nov 10, 2019',chars:8,dir:'Erica Hayes',views:'2.33M',synopsis:'Morty becomes obsessed with a Death Crystal showing his future; Rick dies repeatedly across fascist timelines.'},
+     {ep:'S04E02',n:2,o:33,title:'The Old Man and the Seat',air:'Nov 17, 2019',chars:6,dir:'Jacob Hair',views:'1.67M',synopsis:'Rick obsessively tracks the alien using his private toilet; Jerry gets a yes-man alien friend.'},
+     {ep:'S04E03',n:3,o:34,title:'One Crew over the Crewcoo\'s Morty',air:'Nov 24, 2019',chars:9,dir:'Bryan Newton',views:'1.61M',synopsis:'Rick and Morty plan an elaborate heist — which keeps being subverted by heist-upon-heist layers.'},
+     {ep:'S04E04',n:4,o:35,title:'Claw and Hoarder: Special Ricktim\'s Morty',air:'Dec 8, 2019',chars:7,dir:'Anthony Chun',views:'1.63M',synopsis:'Morty gets a dragon familiar; Rick accidentally creates a slut dragon uprising.'},
+     {ep:'S04E05',n:5,o:36,title:'Rattlestar Ricklactica',air:'Dec 15, 2019',chars:8,dir:'Jacob Hair',views:'1.32M',synopsis:'Morty saves a space snake; this causes a time-war of snakes that Rick must fix.'},
+     {ep:'S04E06',n:6,o:37,title:'Never Ricking Morty',air:'May 3, 2020',chars:10,dir:'Erica Hayes',views:'1.55M',synopsis:'Rick and Morty are trapped on a story train — a toy set where narrative logic is physics.'},
+     {ep:'S04E07',n:7,o:38,title:'Promortyus',air:'May 10, 2020',chars:7,dir:'Bryan Newton',views:'1.34M',synopsis:'Rick and Morty wake up with facehugger-style aliens controlling them; escape from a planet.'},
+     {ep:'S04E08',n:8,o:39,title:'The Vat of Acid Episode',air:'May 17, 2020',chars:6,dir:'Jacob Hair',views:'1.26M',synopsis:'Morty gets a remote to rewind life like a save point; ignores consequences until they stack up.'},
+     {ep:'S04E09',n:9,o:40,title:'Childrick of Mort',air:'May 24, 2020',chars:7,dir:'Kyounghee Lim',views:'1.22M',synopsis:'Rick discovers he fathered millions of children with a planet; Beth and Jerry fight over parenting style.'},
+     {ep:'S04E10',n:10,o:41,title:'Star Mort Rickturn of the Jerri',air:'May 31, 2020',chars:8,dir:'Erica Hayes',views:'1.30M',synopsis:'Space Beth returns; Beth must choose which version of herself is the "real" one.'},
+  ]},
+  {num:5,year:'2021',eps:10,avg:'0.96M',color:'#e74c3c',cls:'s5',
+   desc:'Features some of the most fan-divisive but ambitious episodes: Rickdependence Spray, Gotron Jerrysis Rickvangelion, and the season finale Rickmurai Jack which finally reveals Evil Morty\'s true plan.',
+   episodes:[
+     {ep:'S05E01',n:1,o:42,title:'Mort Dinner Rick Andre',air:'Jun 20, 2021',chars:7,dir:'Jacob Hair',views:'1.30M',synopsis:'Rick has a dinner with a nemesis Mr. Nimbus; Morty\'s date ages rapidly inside a pocket dimension.'},
+     {ep:'S05E02',n:2,o:43,title:'Mortyplicity',air:'Jun 27, 2021',chars:6,dir:'Lucas Gray',views:'1.16M',synopsis:'Rick\'s decoy Smith family copies start killing each other; infinite decoy layers revealed.'},
+     {ep:'S05E03',n:3,o:44,title:'A Rickconvenient Mort',air:'Jul 4, 2021',chars:8,dir:'Juan Meza-León',views:'1.01M',synopsis:'Morty falls for a Captain Planet-style eco-hero; Rick dates an apocalypse goddess.'},
+     {ep:'S05E04',n:4,o:45,title:'Rickdependence Spray',air:'Jul 11, 2021',chars:6,dir:'Erica Hayes',views:'0.96M',synopsis:'Morty accidentally causes a sperm apocalypse; America nukes itself fighting giant sperm.'},
+     {ep:'S05E05',n:5,o:46,title:'Amortycan Grickfitti',air:'Jul 18, 2021',chars:7,dir:'Kyounghee Lim',views:'0.78M',synopsis:'Rick and Beth go to Hell for a dinner party while Morty and Summer borrow the ship.'},
+     {ep:'S05E06',n:6,o:47,title:'Rick & Morty\'s Thanksploitation Spectacular',air:'Jul 25, 2021',chars:8,dir:'Douglas Olsen',views:'0.93M',synopsis:'Rick turns himself into a turkey to pardon himself at Thanksgiving; battles the President.'},
+     {ep:'S05E07',n:7,o:48,title:'Gotron Jerrysis Rickvangelion',air:'Aug 1, 2021',chars:9,dir:'Jacob Hair',views:'0.82M',synopsis:'Rick unites Rick variants to pilot a giant Voltron-style Gotron robot. Power corrupts.'},
+     {ep:'S05E08',n:8,o:49,title:'Rickternal Friendshine of the Spotless Mort',air:'Aug 8, 2021',chars:6,dir:'Erica Hayes',views:'0.83M',synopsis:'Rick enters Birdperson\'s mind to rescue him from the Galactic Federation\'s psychic prison.'},
+     {ep:'S05E09',n:9,o:50,title:'Forgetting Sarick Mortshall',air:'Sep 5, 2021',chars:7,dir:'Kyounghee Lim',views:'0.91M',synopsis:'Rick replaces Morty with two crows as adventure partners. Their bond forms something unexpected.'},
+     {ep:'S05E10',n:10,o:51,title:'Rickmurai Jack',air:'Sep 5, 2021',chars:10,dir:'Jacob Hair',views:'0.94M',synopsis:'Evil Morty destroys the Central Finite Curve, escaping all dimensions where Rick is the smartest being. Major lore finale.'},
+  ]},
+  {num:6,year:'2022',eps:10,avg:'0.56M',color:'#9b59b6',cls:'s6',
+   desc:'Final season with Justin Roiland voicing Rick and Morty. The season begins where S5 left off — portal guns destroyed. Introduces Rick Prime and the long-arc quest for revenge.',
+   episodes:[
+     {ep:'S06E01',n:1,o:52,title:'Solaricks',air:'Sep 4, 2022',chars:8,dir:'Jacob Hair',views:'0.66M',synopsis:'Without portal guns, everyone is sent back to their home dimensions. Rick hunts Rick Prime.'},
+     {ep:'S06E02',n:2,o:53,title:'Rick: A Mort Well Lived',air:'Sep 11, 2022',chars:7,dir:'Kyounghee Lim',views:'0.60M',synopsis:'Morty\'s mind is fragmented across Die Hard video game NPCs; Rick must reassemble him. Guest: Peter Dinklage.'},
+     {ep:'S06E03',n:3,o:54,title:'Bethic Twinstinct',air:'Sep 18, 2022',chars:5,dir:'Douglas Einar Olsen',views:'0.55M',synopsis:'Beth and Space Beth develop romantic feelings for each other — which horrifies Jerry.'},
+     {ep:'S06E04',n:4,o:55,title:'Night Family',air:'Sep 25, 2022',chars:5,dir:'Jacob Hair',views:'0.60M',synopsis:'Rick creates a Night Person routine for the family — their sleeping selves start a rebellion.'},
+     {ep:'S06E05',n:5,o:56,title:'Final DeSmithation',air:'Oct 2, 2022',chars:6,dir:'Douglas Einar Olsen',views:'0.58M',synopsis:'Jerry\'s Fortune Cookie predicts he will have sex with his mother — Rick must stop fate.'},
+     {ep:'S06E06',n:6,o:57,title:'Juricksic Mort',air:'Oct 9, 2022',chars:8,dir:'Kyounghee Lim',views:'0.54M',synopsis:'A planet of super-intelligent dinosaurs returns to Earth to fix humanity; Rick resents them.'},
+     {ep:'S06E07',n:7,o:58,title:'Full Meta Jackrick',air:'Nov 20, 2022',chars:6,dir:'Lucas Gray',views:'0.51M',synopsis:'Rick and Morty break the fourth wall entirely and fight the concept of story itself.'},
+     {ep:'S06E08',n:8,o:59,title:'Analyze Piss',air:'Nov 27, 2022',chars:7,dir:'Fill Marc Sagadraca',views:'0.53M',synopsis:'Rick is overwhelmed dealing with lame supervillains; Dr. Wong offers group therapy.'},
+     {ep:'S06E09',n:9,o:60,title:'A Rick in King Mortur\'s Mort',air:'Dec 4, 2022',chars:8,dir:'Jacob Hair',views:'0.53M',synopsis:'Rick and Morty end up in a Camelot-like realm; Rick rails against the absurdity of knightly honor.'},
+     {ep:'S06E10',n:10,o:61,title:'Ricktional Mortpoon\'s Rickmas Mortcation',air:'Dec 11, 2022',chars:7,dir:'Kyounghee Lim',views:'0.49M',synopsis:'A Christmas special where Morty receives a robot that reveals Rick Prime\'s location.'},
+  ]},
+  {num:7,year:'2023',eps:10,avg:'0.42M',color:'#3498db',cls:'s7',
+   desc:'First season with Ian Cardoni and Harry Belden as new voices for Rick and Morty after Roiland\'s firing. Culminates in Rick finally defeating Rick Prime — and a haunting finale.',
+   episodes:[
+     {ep:'S07E01',n:1,o:62,title:'How Poopy Got His Poop Back',air:'Oct 15, 2023',chars:7,dir:'Lucas Gray',views:'0.42M',synopsis:'Mr. Poopybutthole stays at the Smiths too long; Rick intervenes in his alcohol problem.'},
+     {ep:'S07E02',n:2,o:63,title:'The Jerrick Trap',air:'Oct 22, 2023',chars:6,dir:'Kyounghee Lim',views:'0.47M',synopsis:'Rick and Jerry accidentally swap minds and must work together to save the family.'},
+     {ep:'S07E03',n:3,o:64,title:'Air Force Wong',air:'Oct 29, 2023',chars:7,dir:'Jacob Hair',views:'0.36M',synopsis:'Rick and the President deal with an ex-lover taking over Virginia; Dr. Wong joins Air Force One.'},
+     {ep:'S07E04',n:4,o:65,title:'That\'s Amorte',air:'Nov 5, 2023',chars:6,dir:'Lucas Gray',views:'0.44M',synopsis:'Rick and Morty visit planet 41-Kepler-B where the pasta is made from people who die happy.'},
+     {ep:'S07E05',n:5,o:66,title:'Unmortricken',air:'Nov 12, 2023',chars:8,dir:'Jacob Hair',views:'0.46M',synopsis:'Rick finally confronts and kills Rick Prime with help from Evil Morty. Major lore episode.'},
+     {ep:'S07E06',n:6,o:67,title:'Rickfending Your Mort',air:'Nov 19, 2023',chars:7,dir:'Jacob Hair',views:'0.40M',synopsis:'An alien Observer audits Morty\'s adventure punch cards while showing embarrassing clips.'},
+     {ep:'S07E07',n:7,o:68,title:'Wet Kuat Amortican Summer',air:'Nov 26, 2023',chars:8,dir:'Kyounghee Lim',views:'0.49M',synopsis:'Summer\'s coming-of-age story involves an alien resort and a violent survival competition.'},
+     {ep:'S07E08',n:8,o:69,title:'Rise of the Numbericons: The Movie',air:'Dec 3, 2023',chars:9,dir:'Lucas Gray',views:'0.38M',synopsis:'A math-based alien species declares war; Rick and Morty must save the universe from equations.'},
+     {ep:'S07E09',n:9,o:70,title:'Mort: Ragnarick',air:'Dec 10, 2023',chars:7,dir:'Kyounghee Lim',views:'0.29M',synopsis:'Rick and Morty go to Norway and encounter the Pope and the Universal Monsters in Valhalla.'},
+     {ep:'S07E10',n:10,o:71,title:'Fear No Mort',air:'Dec 17, 2023',chars:6,dir:'Eugene Huang',views:'0.45M',synopsis:'A fear hole reveals deepest fears. Rick faces his grief over Diane in a stunning finale.'},
+  ]},
+  {num:8,year:'2025',eps:10,avg:'0.36M',color:'#e91e63',cls:'s8',
+   desc:'The most recent season, airing May–July 2025. Introduces deeper Space Beth lore, Birdperson\'s daughter, and a season-long arc with Rick grappling with life after defeating Rick Prime.',
+   episodes:[
+     {ep:'S08E01',n:1,o:72,title:'Summer of All Fears',air:'May 25, 2025',chars:7,dir:'Fill Marc Sagadraca',views:'0.30M',synopsis:'Summer faces an existential threat as a cosmic force targets the youngest member of the Smith family.'},
+     {ep:'S08E02',n:2,o:73,title:'Valkyrick',air:'Jun 1, 2025',chars:8,dir:'Jacob Hair',views:'0.47M',synopsis:'Rick and Morty go to Norway — Rick enters Valhalla and confronts the dead warriors of Norse mythology.'},
+     {ep:'S08E03',n:3,o:74,title:'The Rick, The Mort & The Ugly',air:'Jun 8, 2025',chars:6,dir:'Brian Kaufman',views:'0.33M',synopsis:'A classic Western-style standoff across dimensions as Rick and Morty face a galactic bounty hunter.'},
+     {ep:'S08E04',n:4,o:75,title:'The Last Temptation of Jerry',air:'Jun 15, 2025',chars:6,dir:'Douglas Einar Olsen',views:'0.38M',synopsis:'Jerry faces his greatest temptation when a cosmic entity offers him the life he always wanted.'},
+     {ep:'S08E05',n:5,o:76,title:'Cryo Mort a Rickver',air:'Jun 22, 2025',chars:7,dir:'Fill Marc Sagadraca',views:'N/A',synopsis:'A cryogenics-based adventure where frozen beings from the past emerge to complicate everything.'},
+     {ep:'S08E06',n:6,o:77,title:'The Curicksous Case of Bethjamin Button',air:'Jun 29, 2025',chars:6,dir:'Eugene Huang',views:'N/A',synopsis:'Beth de-ages in reverse while Rick scrambles to find the source of the age regression anomaly.'},
+     {ep:'S08E07',n:7,o:78,title:'Ricker than Fiction',air:'Jul 6, 2025',chars:8,dir:'Douglas Einar Olsen',views:'N/A',synopsis:'Rick discovers he\'s a character in a fictional story and fights back against the narrative itself.'},
+     {ep:'S08E08',n:8,o:79,title:'Nomortland',air:'Jul 13, 2025',chars:7,dir:'Fill Marc Sagadraca',views:'N/A',synopsis:'Morty wanders a post-Rick wasteland dimension where Rick never existed and survival is brutal.'},
+     {ep:'S08E09',n:9,o:80,title:'Morty Daddy',air:'Jul 20, 2025',chars:6,dir:'Eugene Huang',views:'N/A',synopsis:'Morty must take on a father-figure role in a dimension where all father-figures have vanished.'},
+     {ep:'S08E10',n:10,o:81,title:'Hot Rick',air:'Jul 27, 2025',chars:8,dir:'Brian Kaufman',views:'N/A',synopsis:'The Season 8 finale. Rick\'s new look and a mysterious enemy converge in a multiverse-shaking climax.'},
+  ]},
+];
+
+function renderEpisodesStatic(){
+  buildSeasonNav();
+  renderAllSeasons();
+}
+
+function buildSeasonNav(){
+  const nav=document.getElementById('seasonsNav');
+  nav.innerHTML=`<button class="season-btn active" onclick="filterSeason('all',this)">ALL SEASONS</button>`
+    +SEASONS.map(s=>`<button class="season-btn" onclick="filterSeason(${s.num},this)">S${s.num} (${s.year})</button>`).join('');
+}
+
+function filterSeason(n,btn){
+  activeSeasonFilter=n==='all'?'all':parseInt(n);
+  document.querySelectorAll('.season-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const q=document.getElementById('epSearch').value.toLowerCase();
+  renderFilteredEpisodes(activeSeasonFilter,q);
+}
+
+function filterEpisodes(q){
+  renderFilteredEpisodes(activeSeasonFilter,q.toLowerCase());
+}
+
+function renderFilteredEpisodes(seasonFilter,q){
+  const container=document.getElementById('episodesContainer');
+  const seasons=seasonFilter==='all'?SEASONS:SEASONS.filter(s=>s.num===seasonFilter);
+  container.innerHTML=seasons.map(s=>{
+    const eps=q?s.episodes.filter(e=>e.title.toLowerCase().includes(q)||e.synopsis.toLowerCase().includes(q)):s.episodes;
+    if(eps.length===0)return'';
+    return`<div class="season-block ${s.cls}" style="animation-delay:${(s.num-1)*.05}s">
+      <div class="season-header">
+        <div class="season-title-wrap">
+          <div class="season-label">Season ${s.num} · ${s.year}</div>
+          <div class="season-meta">${s.eps} Episodes · Avg. ${s.avg} viewers</div>
+        </div>
+        <div class="season-desc">${s.desc}</div>
+        <div class="season-num">S${s.num}</div>
+      </div>
+      <div class="episodes-grid">
+        ${eps.map((e,i)=>`
+          <div class="ep-card ${s.cls}" style="animation-delay:${i*.03}s">
+            <div class="ep-header">
+              <span class="ep-code">${e.ep}</span>
+              <span class="ep-viewers">${e.views}</span>
+            </div>
+            <div class="ep-title">${e.title}</div>
+            <div style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:6px">${e.synopsis}</div>
+            <div class="ep-meta">
+              <span class="ep-air"><span class="ep-air-dot"></span>${e.air}</span>
+              <span class="ep-chars">${e.chars} chars</span>
+            </div>
+            <div class="ep-director">Dir: ${e.dir}</div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══ INIT ══
+fetchStatusCounts();
+fetchCharacters();
+</script>
+</body>
+</html>
